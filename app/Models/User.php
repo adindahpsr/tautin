@@ -2,7 +2,7 @@
 
 namespace App\Models;
 
-// use Illuminate\Contracts\Auth\MustVerifyEmail;
+use App\Notifications\VerifyEmailNotification;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -44,5 +44,24 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
         ];
+    }
+
+    /**
+     * Relasi ke ShortLink
+     */
+    public function shortLinks()
+    {
+        return $this->hasMany(ShortLink::class);
+    }
+
+    /**
+     * Kirim notifikasi verifikasi email versi Bahasa Indonesia.
+     *
+     * Override method bawaan Laravel (yang pakai teks Bahasa Inggris) agar
+     * konsisten dengan seluruh aplikasi yang berbahasa Indonesia.
+     */
+    public function sendEmailVerificationNotification(): void
+    {
+        $this->notify(new VerifyEmailNotification);
     }
 }

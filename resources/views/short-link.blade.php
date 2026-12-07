@@ -1,66 +1,238 @@
 @extends('mainlayout')
 
 @section('maincontent')
+<div class="generator-wrapper">
+    <div class="generator-header" data-aos="fade-up">
+        <span class="badge-pill">Smart Link Generator</span>
+        <h1>Buat Tautan Lebih Pintar & Terukur</h1>
+        <p>Pendekkan tautanmu dengan enkripsi otomatis, proteksi kata sandi opsional, kontrol masa kedaluwarsa fleksibel, serta QR Code dan analitik real-time.</p>
+    </div>
 
-    <div class="link-expiry-section">
+    <div class="generator-grid" data-aos="fade-up" data-aos-delay="100">
+        <!-- Form Generator Card -->
+        <div class="generator-card">
+            <form id="unified-link-form" action="{{ route('shorten.store') }}" method="POST">
+                @csrf
 
-        <div class="feature-info mode-color no-box" data-aos="fade-up">
-            <h1>Link Expiry</h1>
-            <p data-aos="fade-up" data-aos-delay="100">
-                Kelola tautan dengan fleksibel dan aman. Atur masa aktif link sesuai kebutuhan, 
-                Tambahkan enkripsi opsional untuk keamanan ekstra, dan buat QR Code atau tautan kustom dengan mudah. 
-                Semua dirancang untuk memberikan kontrol penuh tanpa mengorbankan kenyamanan.
-            </p>
+                <!-- Original URL Input -->
+                <div class="form-group">
+                    <label for="input-url">
+                        <span>Tautan Asli</span>
+                        <span class="required-star">*</span>
+                    </label>
+                    <div class="input-with-icon">
+                        <i class="fa-solid fa-globe icon-left"></i>
+                        <input type="url" id="input-url" name="input" class="form-control" placeholder="https://website-kamu.com/halaman-panjang" required autofocus>
+                    </div>
+                </div>
+
+                <!-- Custom Alias / Slug (Optional) -->
+                <div class="form-group">
+                    <div class="label-with-hint">
+                        <label for="custom_code">Kustom Nama Tautan</label>
+                        <span class="optional-tag">Opsional</span>
+                    </div>
+                    <div class="input-group-prefix">
+                        <span class="input-prefix">taut.in/</span>
+                        <input type="text" id="custom_code" name="custom_code" class="form-control prefix-input" placeholder="alias-keren" maxlength="50">
+                    </div>
+                    <small class="field-hint">Hanya huruf, angka, tanda hubung (-), atau garis bawah (_).</small>
+                </div>
+
+                <!-- Active Duration (Dropdown) -->
+                <div class="form-group">
+                    <label for="duration">Masa Aktif Tautan</label>
+                    <div class="select-wrapper">
+                        <select name="duration" id="duration" class="form-control select-custom" required onchange="toggleCustomDuration(this.value)">
+                            <option value="permanent" selected>Permanen (Tanpa Batas Waktu)</option>
+                            <option value="one_time">⚡ Sekali Pakai (One-Time / Langsung hangus setelah 1x dibuka)</option>
+                            <option value="1h">1 Jam</option>
+                            <option value="6h">6 Jam</option>
+                            <option value="24h">24 Jam (1 Hari)</option>
+                            <option value="7d">7 Hari (1 Minggu)</option>
+                            <option value="custom">📅 Kustom Waktu (Pilih Tanggal & Jam Spesifik)</option>
+                        </select>
+                        <i class="fa-solid fa-chevron-down select-arrow"></i>
+                    </div>
+                    <small class="field-hint">Jika tautan berjangka waktu atau sekali pakai hangus, notifikasi otomatis akan dikirim ke email Anda.</small>
+                </div>
+
+                <!-- Custom Expiry Datetime (Conditional) -->
+                <div class="form-group hidden" id="custom-expiry-wrap">
+                    <div class="label-with-hint">
+                        <label for="custom_expired_at">Tanggal & Jam Kedaluwarsa</label>
+                        <span class="required-star">*</span>
+                    </div>
+                    <div class="input-with-icon">
+                        <i class="fa-regular fa-calendar-days icon-left"></i>
+                        <input type="datetime-local" id="custom_expired_at" name="custom_expired_at" class="form-control">
+                    </div>
+                    <small class="field-hint">Tautan akan otomatis hangus setelah waktu yang Anda tentukan lewat.</small>
+                </div>
+
+                <!-- Password Protection (Optional) -->
+                <div class="form-group">
+                    <div class="label-with-hint">
+                        <label for="link_password">Proteksi Kata Sandi / PIN</label>
+                        <span class="optional-tag">Opsional</span>
+                    </div>
+                    <div class="input-with-icon" style="position: relative;">
+                        <i class="fa-solid fa-lock icon-left"></i>
+                        <input type="password" id="link_password" name="password" class="form-control" placeholder="Kosongkan jika tautan dibuka bebas..." minlength="6" maxlength="64" autocomplete="new-password">
+                        <button type="button" class="btn-input-eye" onclick="togglePassEye()">
+                            <i id="pass-eye-icon" class="fa-solid fa-eye"></i>
+                        </button>
+                    </div>
+                    <small class="field-hint">Minimal 6 karakter. Lebih dari 5x coba salah akan mengunci tautan sementara untuk mencegah tebakan.</small>
+                </div>
+
+                <!-- Password Confirmation (hanya muncul ketika password diisi) -->
+                <div class="form-group hidden" id="password-confirm-wrap">
+                    <div class="label-with-hint">
+                        <label for="link_password_confirmation">Ulangi Kata Sandi</label>
+                        <span class="required-star">*</span>
+                    </div>
+                    <div class="input-with-icon" style="position: relative;">
+                        <i class="fa-solid fa-shield-halved icon-left"></i>
+                        <input type="password" id="link_password_confirmation" name="password_confirmation" class="form-control" placeholder="Ketik ulang kata sandi" maxlength="64" autocomplete="new-password">
+                        <button type="button" class="btn-input-eye" onclick="togglePassConfirmEye()">
+                            <i id="pass-confirm-eye-icon" class="fa-solid fa-eye"></i>
+                        </button>
+                    </div>
+                    <small class="field-hint" style="color:#ef4444;">Wajib sama persis. Kalau berbeda, tautan terkunci selamanya karena password aslinya tidak pernah disimpan.</small>
+                </div>
+
+                <!-- Automatic Features Notice -->
+                <div class="feature-notice-box">
+                    <div class="notice-item">
+                        <i class="fa-solid fa-shield-halved"></i>
+                        <span><strong>Enkripsi Otomatis:</strong> URL asli diamankan di database dengan standar AES-256.</span>
+                    </div>
+                    <div class="notice-item">
+                        <i class="fa-solid fa-qrcode"></i>
+                        <span><strong>QR Code Instan:</strong> Siap dipindai & otomatis melacak jumlah scan vs klik.</span>
+                    </div>
+                </div>
+
+                <!-- Submit Button -->
+                <button type="submit" id="btn-submit-link" class="btn-primary-generate">
+                    <span class="btn-text">Generate Tautan Pintar</span>
+                    <i class="fa-solid fa-wand-magic-sparkles btn-icon"></i>
+                    <span class="spinner-border hidden" id="btn-spinner"></span>
+                </button>
+            </form>
         </div>
 
-        <div class="content form-box" data-aos="fade-up" data-aos-delay="200">
-            <form id="form-data" action="{{ route('shorten.store') }}" method="POST">
-                @csrf
-                <div class="input-area">
-                    <label for="input">Tautan Asli</label>
-                    <input type="text" name="input" id="input" class="input-field" placeholder="https://example.com/tautan-saya" required>
-
-                    <label for="custom_code">Kustom Nama Tautan (Opsional)</label>
-                    <input type="text" name="custom_code" id="custom_code" class="input-field" placeholder="Buat nama unik untuk tautan ini" value="{{ old('custom_code') }}">
-
-                    <label for="expiry_time">Durasi Aktif</label>
-                    <select name="expiry_time" id="expiry_time" required>
-                        <option value="1">1 jam</option>
-                        <option value="3">3 jam</option>
-                        <option value="6">6 jam</option>
-                        <option value="12">12 jam</option>
-                        <option value="24">24 jam</option>
-                    </select>
-
-                    <div class="checkbox-wrapper">
-                        <div class="checkbox-area">
-                            <input type="checkbox" id="encrypt" name="encrypt" value="1" {{ old('encrypt') ? 'checked' : '' }}>
-                            <label for="encrypt">Enkripsi URL</label>
-                        </div>
-
-                        <div class="checkbox-area">
-                            <input type="checkbox" id="generate_qr" name="generate_qr" value="1" {{ old('generate_qr') ? 'checked' : '' }}>
-                            <label for="generate_qr">QR Code</label>
-                        </div>
-                    </div>
-
-                    <input type="submit" id="btn" data-action="/generate-shorten-link" value="Generate!">
+        <!-- Result Card Preview -->
+        <div class="result-card hidden" id="result-card">
+            <div class="result-header">
+                <div class="success-badge">
+                    <i class="fa-solid fa-circle-check"></i>
+                    <span>Tautan Siap Digunakan!</span>
                 </div>
-            </form>
+            </div>
 
-            <div class="output-area" data-aos="zoom-in-up" data-aos-delay="300">
-                <div id="output" class="output hidden">
-                    <div class="short-link-wrapper">
-                        <a id="shortened-link" href="#" target="_blank"></a>
-                        <div class="icon" id="copy">
-                            <i class="fa fa-copy"></i>
-                        </div>
+            <div class="result-body">
+                <!-- Shortened Link Box -->
+                <div class="short-url-box">
+                    <a href="#" id="result-link" target="_blank" class="short-url-text"></a>
+                    <button type="button" id="btn-copy-result" class="btn-copy-action" title="Salin ke Clipboard">
+                        <i class="fa-regular fa-copy"></i>
+                        <span id="copy-btn-label">Salin</span>
+                    </button>
+                </div>
+
+                <!-- Meta Details -->
+                <div class="result-details">
+                    <div class="detail-row">
+                        <span class="detail-label">Masa Aktif:</span>
+                        <span class="detail-value" id="result-expiry"></span>
                     </div>
-                    <img id="qr-code" src="" alt="QR Code" class="hidden" />
-                    <button id="download-qr" class="hidden">Unduh QR Code</button>
+                    <div class="detail-row hidden" id="result-password-row">
+                        <span class="detail-label">Proteksi Sandi:</span>
+                        <span class="detail-value badge-lock-active"><i class="fa-solid fa-lock"></i> Terpasang</span>
+                    </div>
+                </div>
+
+                <!-- QR Code Display & Download -->
+                <div class="qr-preview-area" id="qr-preview-area">
+                    <img id="result-qr-img" src="" alt="QR Code Tautan" class="qr-image">
+                    <button type="button" id="btn-download-qr" class="btn-download-qr">
+                        <i class="fa-solid fa-download"></i>
+                        <span>Unduh QR Code (PNG)</span>
+                    </button>
+                </div>
+
+                <!-- Dashboard CTA -->
+                <div class="result-footer">
+                    <a href="{{ route('dashboard') }}" class="btn-secondary-link">
+                        <i class="fa-solid fa-chart-line"></i>
+                        <span>Pantau Analitik di Dasbor</span>
+                    </a>
                 </div>
             </div>
         </div>
     </div>
+</div>
 
+<script>
+function toggleCustomDuration(val) {
+    const wrap = document.getElementById('custom-expiry-wrap');
+    const input = document.getElementById('custom_expired_at');
+    if (val === 'custom') {
+        wrap.classList.remove('hidden');
+        input.required = true;
+    } else {
+        wrap.classList.add('hidden');
+        input.required = false;
+    }
+}
+
+function togglePassEye() {
+    const input = document.getElementById('link_password');
+    const icon = document.getElementById('pass-eye-icon');
+    if (input.type === 'password') {
+        input.type = 'text';
+        icon.classList.remove('fa-eye');
+        icon.classList.add('fa-eye-slash');
+    } else {
+        input.type = 'password';
+        icon.classList.remove('fa-eye-slash');
+        icon.classList.add('fa-eye');
+    }
+}
+
+function togglePassConfirmEye() {
+    const input = document.getElementById('link_password_confirmation');
+    const icon = document.getElementById('pass-confirm-eye-icon');
+    if (input.type === 'password') {
+        input.type = 'text';
+        icon.classList.remove('fa-eye');
+        icon.classList.add('fa-eye-slash');
+    } else {
+        input.type = 'password';
+        icon.classList.remove('fa-eye-slash');
+        icon.classList.add('fa-eye');
+    }
+}
+
+// Tampilkan kolom konfirmasi hanya saat kata sandi sudah diketik.
+function syncPasswordConfirm() {
+    const input = document.getElementById('link_password');
+    const wrap = document.getElementById('password-confirm-wrap');
+    const confirmInput = document.getElementById('link_password_confirmation');
+    const hasValue = input.value.length > 0;
+
+    wrap.classList.toggle('hidden', !hasValue);
+    confirmInput.required = hasValue;
+}
+
+document.addEventListener('DOMContentLoaded', function () {
+    const input = document.getElementById('link_password');
+    if (input) {
+        input.addEventListener('input', syncPasswordConfirm);
+        syncPasswordConfirm();
+    }
+});
+</script>
 @endsection

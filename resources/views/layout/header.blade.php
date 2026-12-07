@@ -1,79 +1,138 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="id">
 
 <head>
     <meta charset="UTF-8">
-    <!-- Mengatur charset agar dokumen support karakter UTF-8 -->
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
-    <!-- Supaya kompatibel dengan browser lama seperti IE -->
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <!-- Supaya responsive di semua ukuran layar -->
     <meta name="csrf-token" content="{{ csrf_token() }}" />
-    <!-- Token CSRF buat keperluan keamanan AJAX di Laravel -->
 
-    <title>taut.in</title>
+    <title>taut.in — Platform Tautan Cerdas, Aman & Terukur</title>
 
+    <!-- Google Fonts: Inter & Plus Jakarta Sans -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <!-- AOS (Animate on Scroll) -->
     <link href="https://unpkg.com/aos@2.3.1/dist/aos.css" rel="stylesheet" />
-    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined" rel="stylesheet" />
 
-    <!-- CSS utama project -->
-    <link rel="stylesheet" href="{{ asset('assets/style.css') }}">
-    
-    <!-- Toastify: library buat notifikasi popup -->
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+
+    <!-- Toastify Notification CSS -->
     <link rel="stylesheet" type="text/css" href="https://cdn.jsdelivr.net/npm/toastify-js/src/toastify.min.css">
 
-    <!-- jQuery: dipakai buat AJAX & manipulasi DOM -->
+    <!-- CSS Utama Project -->
+    <link rel="stylesheet" href="{{ asset('assets/style.css') }}?v={{ time() }}">
+
+    <!-- jQuery -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.7.1/jquery.min.js"></script>
+
+    <!-- Anti-FOUC: Apply theme before render -->
+    <script>
+        (function() {
+            const t = localStorage.getItem('tautin-theme') ||
+                      (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+            document.documentElement.setAttribute('data-theme', t);
+        })();
+    </script>
 </head>
 
 <body>
-    <script src="https://unpkg.com/aos@2.3.1/dist/aos.js"></script>
-    <script>
-    AOS.init({
-        once: true, // animasi hanya jalan sekali
-        duration: 800, // durasi animasinya
-        easing: 'ease-out',
-    });
+    <!-- Navbar Header -->
+    <header class="navbar-wrapper">
+        <div class="navbar-container">
+            <!-- Brand Logo (Modern Stylized SVG & Typography) -->
+            <a href="{{ route('home') }}" class="brand-logo" aria-label="Beranda taut.in">
+                <div class="logo-mark">
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path>
+                        <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path>
+                    </svg>
+                </div>
+                <div class="logo-text-group">
+                    <span class="logo-text">taut<span class="logo-dot">.</span>in</span>
+                </div>
+            </a>
 
-    document.addEventListener("DOMContentLoaded", function() {
-        const currentPath = window.location.pathname;
+            <!-- Mobile Menu Toggle Button -->
+            <button class="mobile-toggle" id="nav-toggle" aria-label="Toggle navigation">
+                <i class="fa-solid fa-bars"></i>
+            </button>
 
-        document.querySelectorAll('.nav-link').forEach(link => {
-            // Ambil href dari link
-            const linkPath = new URL(link.href).pathname;
-
-            // Cek apakah linkPath sama atau 'startsWith' currentPath (untuk kasus like /one-link/{code})
-            if (currentPath === linkPath || currentPath.startsWith(linkPath)) {
-            link.classList.add('active');
-            } else {
-            link.classList.remove('active');
-            }
-        });
-    });
-    </script>
-
-    <!-- Wrapper utama buat navbar -->
-    <div id="nav-background">
-        <div id="nav-container">
-            <header id="nav-header">
-                <!-- Logo situs -->
-                <h1>
-                    <a href="/" class="mode-color" id="nav-logo">
-                        <span class="logo-taut">taut.</span><span class="logo-in">in</span>
-                    </a>
-                </h1>
-
-                <!-- Tombol burger menu buat tampilan mobile -->
-                <div id="nav-menu-button"><i class="fa fa-bars"></i></div>
-            </header>
-
-            <!-- Navigasi utama -->
-            <nav>
-                <ul class="nav-ul hide-ul">
-                    <li><a class="nav-link mode-color" href="/short-links">Link Expiry</a></li>
-                    <li><a class="nav-link mode-color" href="/one-time-link">One-Time Link</a></li>
-                    <li><a class="nav-link mode-color" href="/self-destruct">Destruct Message</a></li>
+            <!-- Navigation Links & Actions -->
+            <nav class="nav-menu" id="nav-menu">
+                <ul class="nav-links">
+                    @auth
+                        <li><a href="{{ route('shorten.index') }}" class="nav-link {{ request()->routeIs('shorten.*') ? 'active' : '' }}">Buat Tautan</a></li>
+                        <li><a href="{{ route('dashboard') }}" class="nav-link {{ request()->routeIs('dashboard*') ? 'active' : '' }}">Dasbor</a></li>
+                    @endauth
                 </ul>
+
+                <div class="nav-actions">
+                    <!-- Dark/Light Mode Toggle -->
+                    <button class="btn-theme-toggle" id="btn-theme-toggle" aria-label="Ganti Tema" title="Ganti Tema">
+                        <i id="theme-icon" class="fa-solid fa-moon"></i>
+                    </button>
+
+                    @auth
+                        <!-- Professional User Menu Dropdown -->
+                        <div class="user-dropdown-wrapper" id="user-dropdown-wrap">
+                            <button type="button" class="user-dropdown-trigger" id="user-dropdown-btn" aria-haspopup="true" aria-expanded="false">
+                                <span class="user-avatar-gradient">{{ strtoupper(substr(Auth::user()->name, 0, 1)) }}</span>
+                                <span class="user-firstname">{{ explode(' ', Auth::user()->name)[0] }}</span>
+                                <i class="fa-solid fa-chevron-down dropdown-arrow"></i>
+                            </button>
+
+                            <div class="user-dropdown-menu" id="user-dropdown-menu">
+                                <div class="dropdown-user-header">
+                                    <div class="header-avatar">{{ strtoupper(substr(Auth::user()->name, 0, 1)) }}</div>
+                                    <div class="header-info">
+                                        <div class="header-name">{{ Auth::user()->name }}</div>
+                                        <div class="header-email">{{ Auth::user()->email }}</div>
+                                    </div>
+                                </div>
+                                <div class="dropdown-divider"></div>
+                                <ul class="dropdown-list">
+                                    <li>
+                                        <a href="{{ route('dashboard') }}" class="dropdown-item {{ request()->routeIs('dashboard*') ? 'active' : '' }}">
+                                            <i class="fa-solid fa-chart-pie"></i>
+                                            <span>Dasbor Analitik</span>
+                                        </a>
+                                    </li>
+                                    <li>
+                                        <a href="{{ route('shorten.index') }}" class="dropdown-item {{ request()->routeIs('shorten.*') ? 'active' : '' }}">
+                                            <i class="fa-solid fa-wand-magic-sparkles"></i>
+                                            <span>Buat Tautan Baru</span>
+                                        </a>
+                                    </li>
+                                    <li>
+                                        <a href="{{ route('profile') }}" class="dropdown-item {{ request()->routeIs('profile*') ? 'active' : '' }}">
+                                            <i class="fa-solid fa-user-gear"></i>
+                                            <span>Kelola Profil & Sandi</span>
+                                        </a>
+                                    </li>
+                                </ul>
+                                <div class="dropdown-divider"></div>
+                                <form action="{{ route('logout') }}" method="POST" class="dropdown-logout-form">
+                                    @csrf
+                                    <button type="submit" class="dropdown-logout-btn">
+                                        <i class="fa-solid fa-right-from-bracket"></i>
+                                        <span>Keluar Akun</span>
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
+                    @else
+                        <a href="{{ route('login') }}" class="btn-nav-login">Masuk</a>
+                        <a href="{{ route('register') }}" class="btn-nav-register">Daftar Gratis</a>
+                    @endauth
+                </div>
             </nav>
         </div>
-    </div>
+    </header>
+
+    <!-- Main App Container -->
+    <main class="main-body">
+
