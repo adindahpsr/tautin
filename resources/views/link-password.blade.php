@@ -177,7 +177,7 @@
         <p>Pembuat tautan telah memasang proteksi keamanan. Masukkan kata sandi atau PIN untuk melanjutkan ke URL tujuan.</p>
 
         <div class="link-badge">
-            <i class="fa-solid fa-link"></i> taut.in/{{ $code }}
+            <i class="fa-solid fa-link"></i> {{ request()->getHttpHost() }}/{{ $code }}
         </div>
 
         @if($errors->has('password'))

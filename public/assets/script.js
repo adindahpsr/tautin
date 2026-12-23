@@ -14,9 +14,12 @@ function initTheme() {
 }
 
 function updateThemeIcon(theme) {
-    const icon = document.getElementById('theme-icon');
-    if (!icon) return;
-    icon.className = theme === 'dark' ? 'fa-solid fa-sun' : 'fa-solid fa-moon';
+    const nextThemeLabel = theme === 'dark' ? 'Aktifkan tema terang' : 'Aktifkan tema gelap';
+
+    document.querySelectorAll('.btn-theme-toggle').forEach((button) => {
+        button.setAttribute('aria-label', nextThemeLabel);
+        button.setAttribute('title', nextThemeLabel);
+    });
 }
 
 function toggleTheme() {
@@ -32,10 +35,26 @@ initTheme();
 
 document.addEventListener("DOMContentLoaded", () => {
     // Theme toggle button
-    const themeToggle = document.getElementById('btn-theme-toggle');
-    if (themeToggle) {
+    document.querySelectorAll('.btn-theme-toggle').forEach((themeToggle) => {
         themeToggle.addEventListener('click', toggleTheme);
-    }
+    });
+
+    document.querySelectorAll('.styled-dropdown').forEach((dropdown) => {
+        const summary = dropdown.querySelector('summary');
+
+        document.addEventListener('click', (event) => {
+            if (!dropdown.contains(event.target)) {
+                dropdown.open = false;
+            }
+        });
+
+        dropdown.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape') {
+                dropdown.open = false;
+                summary.focus();
+            }
+        });
+    });
 
     // ==========================================
     // 0. User Dropdown Menu (Top Right Navbar)
@@ -113,6 +132,35 @@ document.addEventListener("DOMContentLoaded", () => {
                     icon.classList.add("fa-bars");
                 }
             }
+        });
+    }
+
+    const profileSettings = document.querySelector(".profile-settings-layout");
+    if (profileSettings) {
+        const links = Array.from(profileSettings.querySelectorAll("[data-profile-section]"));
+        const panels = Array.from(profileSettings.querySelectorAll(".profile-panel"));
+
+        links.forEach((link) => {
+            link.addEventListener("click", (event) => {
+                event.preventDefault();
+                const section = link.dataset.profileSection;
+
+                links.forEach((item) => {
+                    const isActive = item === link;
+                    item.classList.toggle("active", isActive);
+                    if (isActive) {
+                        item.setAttribute("aria-current", "page");
+                    } else {
+                        item.removeAttribute("aria-current");
+                    }
+                });
+
+                panels.forEach((panel) => {
+                    panel.hidden = panel.id !== `profile-section-${section}`;
+                });
+
+                window.history.replaceState(null, "", link.href);
+            });
         });
     }
 

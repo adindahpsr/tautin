@@ -5,7 +5,7 @@
     <div class="generator-header" data-aos="fade-up">
         <span class="badge-pill">Smart Link Generator</span>
         <h1>Buat Tautan Lebih Pintar & Terukur</h1>
-        <p>Pendekkan tautanmu dengan enkripsi otomatis, proteksi kata sandi opsional, kontrol masa kedaluwarsa fleksibel, serta QR Code dan analitik real-time.</p>
+        <p>Buat tautan pendek dengan proteksi kata sandi opsional, masa berlaku yang dapat diatur, QR Code, dan statistik interaksi.</p>
     </div>
 
     <div class="generator-grid" data-aos="fade-up" data-aos-delay="100">
@@ -41,20 +41,47 @@
 
                 <!-- Active Duration (Dropdown) -->
                 <div class="form-group">
-                    <label for="duration">Masa Aktif Tautan</label>
+                    <label id="duration-label">Masa Aktif Tautan</label>
                     <div class="select-wrapper">
-                        <select name="duration" id="duration" class="form-control select-custom" required onchange="toggleCustomDuration(this.value)">
-                            <option value="permanent" selected>Permanen (Tanpa Batas Waktu)</option>
-                            <option value="one_time">⚡ Sekali Pakai (One-Time / Langsung hangus setelah 1x dibuka)</option>
-                            <option value="1h">1 Jam</option>
-                            <option value="6h">6 Jam</option>
-                            <option value="24h">24 Jam (1 Hari)</option>
-                            <option value="7d">7 Hari (1 Minggu)</option>
-                            <option value="custom">📅 Kustom Waktu (Pilih Tanggal & Jam Spesifik)</option>
-                        </select>
-                        <i class="fa-solid fa-chevron-down select-arrow"></i>
+                        <input type="hidden" name="duration" id="duration" value="permanent">
+                        <details class="duration-dropdown styled-dropdown">
+                            <summary class="duration-trigger" aria-labelledby="duration-label duration-value">
+                                <span id="duration-value">Permanen (Tanpa Batas Waktu)</span>
+                                <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
+                            </summary>
+                            <div class="duration-menu" role="group" aria-labelledby="duration-label">
+                                <button type="button" class="duration-option active" data-duration-value="permanent" aria-pressed="true">
+                                    <span>Permanen (Tanpa Batas Waktu)</span>
+                                    <i class="fa-solid fa-check duration-option-check" aria-hidden="true"></i>
+                                </button>
+                                <button type="button" class="duration-option" data-duration-value="one_time" aria-pressed="false">
+                                    <span>Sekali pakai (hangus setelah akses pertama)</span>
+                                    <i class="fa-solid fa-check duration-option-check" aria-hidden="true"></i>
+                                </button>
+                                <button type="button" class="duration-option" data-duration-value="1h" aria-pressed="false">
+                                    <span>1 Jam</span>
+                                    <i class="fa-solid fa-check duration-option-check" aria-hidden="true"></i>
+                                </button>
+                                <button type="button" class="duration-option" data-duration-value="6h" aria-pressed="false">
+                                    <span>6 Jam</span>
+                                    <i class="fa-solid fa-check duration-option-check" aria-hidden="true"></i>
+                                </button>
+                                <button type="button" class="duration-option" data-duration-value="24h" aria-pressed="false">
+                                    <span>24 Jam (1 Hari)</span>
+                                    <i class="fa-solid fa-check duration-option-check" aria-hidden="true"></i>
+                                </button>
+                                <button type="button" class="duration-option" data-duration-value="7d" aria-pressed="false">
+                                    <span>7 Hari (1 Minggu)</span>
+                                    <i class="fa-solid fa-check duration-option-check" aria-hidden="true"></i>
+                                </button>
+                                <button type="button" class="duration-option" data-duration-value="custom" aria-pressed="false">
+                                    <span><i class="fa-regular fa-calendar-days" aria-hidden="true"></i> Kustom Waktu</span>
+                                    <i class="fa-solid fa-check duration-option-check" aria-hidden="true"></i>
+                                </button>
+                            </div>
+                        </details>
                     </div>
-                    <small class="field-hint">Jika tautan berjangka waktu atau sekali pakai hangus, notifikasi otomatis akan dikirim ke email Anda.</small>
+                    <small class="field-hint">Pemberitahuan tautan kedaluwarsa dikirim ke email akunmu.</small>
                 </div>
 
                 <!-- Custom Expiry Datetime (Conditional) -->
@@ -67,10 +94,11 @@
                         <i class="fa-regular fa-calendar-days icon-left"></i>
                         <input type="datetime-local" id="custom_expired_at" name="custom_expired_at" class="form-control">
                     </div>
-                    <small class="field-hint">Tautan akan otomatis hangus setelah waktu yang Anda tentukan lewat.</small>
+                    <small class="field-hint">Waktu mengikuti zona waktu perangkatmu. Tautan akan otomatis hangus setelah waktu yang Anda tentukan lewat.</small>
                 </div>
 
                 <!-- Password Protection (Optional) -->
+                <input type="hidden" id="user-timezone" name="timezone">
                 <div class="form-group">
                     <div class="label-with-hint">
                         <label for="link_password">Proteksi Kata Sandi / PIN</label>
@@ -99,18 +127,18 @@
                             <i id="pass-confirm-eye-icon" class="fa-solid fa-eye"></i>
                         </button>
                     </div>
-                    <small class="field-hint" style="color:#ef4444;">Wajib sama persis. Kalau berbeda, tautan terkunci selamanya karena password aslinya tidak pernah disimpan.</small>
+                    <small class="field-hint" style="color:#ef4444;">Masukkan kata sandi yang sama. Kata sandi tautan tidak dapat dipulihkan jika terlupa.</small>
                 </div>
 
                 <!-- Automatic Features Notice -->
                 <div class="feature-notice-box">
                     <div class="notice-item">
                         <i class="fa-solid fa-shield-halved"></i>
-                        <span><strong>Enkripsi Otomatis:</strong> URL asli diamankan di database dengan standar AES-256.</span>
+                        <span><strong>Enkripsi URL:</strong> URL tujuan disimpan dalam bentuk terenkripsi.</span>
                     </div>
                     <div class="notice-item">
                         <i class="fa-solid fa-qrcode"></i>
-                        <span><strong>QR Code Instan:</strong> Siap dipindai & otomatis melacak jumlah scan vs klik.</span>
+                        <span><strong>QR Code:</strong> Kode menyertakan penanda untuk statistik pemindaian.</span>
                     </div>
                 </div>
 
@@ -176,6 +204,11 @@
 </div>
 
 <script>
+const userTimezoneInput = document.getElementById('user-timezone');
+if (userTimezoneInput && typeof Intl !== 'undefined') {
+    userTimezoneInput.value = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+}
+
 function toggleCustomDuration(val) {
     const wrap = document.getElementById('custom-expiry-wrap');
     const input = document.getElementById('custom_expired_at');
@@ -186,6 +219,29 @@ function toggleCustomDuration(val) {
         wrap.classList.add('hidden');
         input.required = false;
     }
+}
+
+const durationInput = document.getElementById('duration');
+const durationValue = document.getElementById('duration-value');
+const durationDropdown = document.querySelector('.duration-dropdown');
+
+if (durationInput && durationValue && durationDropdown) {
+    durationDropdown.querySelectorAll('[data-duration-value]').forEach((option) => {
+        option.addEventListener('click', () => {
+            const value = option.dataset.durationValue;
+            durationInput.value = value;
+            durationValue.textContent = option.querySelector('span').textContent.trim();
+            durationDropdown.open = false;
+
+            durationDropdown.querySelectorAll('[data-duration-value]').forEach((item) => {
+                const isSelected = item === option;
+                item.classList.toggle('active', isSelected);
+                item.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
+            });
+
+            toggleCustomDuration(value);
+        });
+    });
 }
 
 function togglePassEye() {

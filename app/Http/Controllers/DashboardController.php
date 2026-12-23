@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\ShortLink;
+use App\Models\ShortLinkVisit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -87,6 +87,43 @@ class DashboardController extends Controller
         $hitsPercent = $totalInteractions > 0 ? round(($totalHits / $totalInteractions) * 100) : 50;
         $scansPercent = $totalInteractions > 0 ? (100 - $hitsPercent) : 50;
 
+        $linkIds = $allLinks->pluck('id');
+        $recentVisits = $linkIds->isEmpty()
+            ? collect()
+            : ShortLinkVisit::whereIn('short_link_id', $linkIds)
+                ->where('created_at', '>=', now()->subDays(30)->startOfDay())
+                ->orderBy('created_at')
+                ->get();
+
+        $dailyVisitData = [];
+        for ($day = 29; $day >= 0; $day--) {
+            $date = now()->subDays($day)->toDateString();
+            $dailyVisitData[$date] = 0;
+        }
+        foreach ($recentVisits as $visit) {
+            $date = $visit->created_at->toDateString();
+            if (array_key_exists($date, $dailyVisitData)) {
+                $dailyVisitData[$date]++;
+            }
+        }
+
+        $uniqueVisitorCount = $recentVisits
+            ->whereNotNull('ip_hash')
+            ->pluck('ip_hash')
+            ->unique()
+            ->count();
+
+        $topReferrers = $recentVisits
+            ->whereNotNull('referer')
+            ->map(function ($visit) {
+                $host = parse_url($visit->referer, PHP_URL_HOST);
+
+                return $host ?: 'Langsung';
+            })
+            ->countBy()
+            ->sortDesc()
+            ->take(5);
+
         return view('dashboard.index', compact(
             'shortLinks',
             'totalLinks',
@@ -98,7 +135,10 @@ class DashboardController extends Controller
             'activeCount',
             'expiredCount',
             'oneTimeCount',
-            'protectedCount'
+            'protectedCount',
+            'dailyVisitData',
+            'uniqueVisitorCount',
+            'topReferrers'
         ));
     }
 
@@ -110,7 +150,7 @@ class DashboardController extends Controller
         $user = Auth::user();
         $links = $user->shortLinks()->latest()->get();
 
-        $filename = 'tautin-analytics-' . date('Y-m-d_His') . '.csv';
+        $filename = 'tautin-analytics-'.date('Y-m-d_His').'.csv';
 
         $headers = [
             'Content-Type' => 'text/csv; charset=UTF-8',
@@ -123,7 +163,7 @@ class DashboardController extends Controller
         $callback = function () use ($links) {
             $file = fopen('php://output', 'w');
             // Menulis UTF-8 BOM agar rapi saat dibuka di Microsoft Excel
-            fputs($file, "\xEF\xBB\xBF");
+            fwrite($file, "\xEF\xBB\xBF");
 
             fputcsv($file, [
                 'Kode / Alias',
@@ -147,7 +187,7 @@ class DashboardController extends Controller
 
                 fputcsv($file, [
                     $link->code,
-                    url('short-link/' . $link->code),
+                    route('shorten.link', ['code' => $link->code]),
                     $link->getDestinationUrl() ?? '-',
                     $link->hits,
                     $link->scans,
@@ -155,7 +195,9 @@ class DashboardController extends Controller
                     $typeText,
                     $passText,
                     $statusText,
-                    $link->expired_at ? $link->expired_at->format('d/m/Y H:i') : 'Permanen',
+                    $link->expired_at
+                        ? $link->expired_at->copy()->timezone($link->timezone ?: config('app.user_timezone'))->format('d/m/Y H:i')
+                        : 'Permanen',
                     $link->created_at->format('d/m/Y H:i'),
                 ]);
             }

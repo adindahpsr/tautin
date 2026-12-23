@@ -8,7 +8,7 @@
                 <i class="fa-solid fa-user-plus"></i>
             </div>
             <h2>Buat Akun taut.in</h2>
-            <p>Daftar sekarang untuk membuat tautan pintar, memantau analitik, dan menerima notifikasi saat tautan hangus.</p>
+            <p>Buat akun untuk mengelola tautan dan melihat statistik interaksi. Verifikasi alamat email diperlukan sebelum tautan dapat dibuat.</p>
         </div>
 
         @if($errors->any())
@@ -39,7 +39,7 @@
                     <i class="fa-solid fa-envelope icon-left"></i>
                     <input type="email" id="email" name="email" value="{{ old('email') }}" placeholder="kamu@domain.com" required>
                 </div>
-                <small class="field-hint">Email ini dipakai untuk menerima notifikasi saat tautanmu hangus atau kedaluwarsa.</small>
+                <small class="field-hint">Alamat email digunakan untuk verifikasi akun dan notifikasi tautan.</small>
             </div>
 
             <div class="form-group">

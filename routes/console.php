@@ -11,4 +11,5 @@ Artisan::command('inspire', function () {
 /**
  * Pengecekan otomatis tautan kedaluwarsa & pengiriman email notifikasi
  */
-Schedule::command('links:check-expired')->everyFifteenMinutes();
+Schedule::command('links:check-expired')->everyMinute()->withoutOverlapping();
+Schedule::command('visits:prune --days=90')->daily()->withoutOverlapping();

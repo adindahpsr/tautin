@@ -7,7 +7,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}" />
 
-    <title>taut.in — Platform Tautan Cerdas, Aman & Terukur</title>
+    <title>taut.in — Pengelolaan Tautan Pendek</title>
 
     <!-- Google Fonts: Inter & Plus Jakarta Sans -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -56,24 +56,47 @@
                 </div>
             </a>
 
-            <!-- Mobile Menu Toggle Button -->
-            <button class="mobile-toggle" id="nav-toggle" aria-label="Toggle navigation">
-                <i class="fa-solid fa-bars"></i>
-            </button>
+            <div class="mobile-nav-controls">
+                <button class="btn-theme-toggle" type="button" aria-label="Ganti Tema" title="Ganti Tema">
+                    <svg class="theme-icon theme-icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M20 15.3A8.4 8.4 0 0 1 8.7 4.2 8.4 8.4 0 1 0 20 15.3Z"></path>
+                        <path d="M17 3.5v3M15.5 5h3M20.5 9v2M19.5 10h2"></path>
+                    </svg>
+                    <svg class="theme-icon theme-icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <circle cx="12" cy="12" r="4"></circle>
+                        <path d="M12 2.5v2M12 19.5v2M4.93 4.93l1.42 1.42M17.65 17.65l1.42 1.42M2.5 12h2M19.5 12h2M4.93 19.07l1.42-1.42M17.65 6.35l1.42-1.42"></path>
+                    </svg>
+                </button>
+                <button class="mobile-toggle" id="nav-toggle" aria-label="Toggle navigation">
+                    <i class="fa-solid fa-bars"></i>
+                </button>
+            </div>
 
             <!-- Navigation Links & Actions -->
             <nav class="nav-menu" id="nav-menu">
                 <ul class="nav-links">
                     @auth
-                        <li><a href="{{ route('shorten.index') }}" class="nav-link {{ request()->routeIs('shorten.*') ? 'active' : '' }}">Buat Tautan</a></li>
+                        @if(Auth::user()->hasVerifiedEmail())
+                            <li><a href="{{ route('shorten.index') }}" class="nav-link {{ request()->routeIs('shorten.*') ? 'active' : '' }}">Buat Tautan</a></li>
+                        @endif
                         <li><a href="{{ route('dashboard') }}" class="nav-link {{ request()->routeIs('dashboard*') ? 'active' : '' }}">Dasbor</a></li>
+                        @if(Auth::user()->isAdmin())
+                            <li><a href="{{ route('admin.dashboard') }}" class="nav-link {{ request()->routeIs('admin.*') ? 'active' : '' }}">Admin</a></li>
+                        @endif
                     @endauth
                 </ul>
 
                 <div class="nav-actions">
                     <!-- Dark/Light Mode Toggle -->
                     <button class="btn-theme-toggle" id="btn-theme-toggle" aria-label="Ganti Tema" title="Ganti Tema">
-                        <i id="theme-icon" class="fa-solid fa-moon"></i>
+                        <svg class="theme-icon theme-icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M20 15.3A8.4 8.4 0 0 1 8.7 4.2 8.4 8.4 0 1 0 20 15.3Z"></path>
+                            <path d="M17 3.5v3M15.5 5h3M20.5 9v2M19.5 10h2"></path>
+                        </svg>
+                        <svg class="theme-icon theme-icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <circle cx="12" cy="12" r="4"></circle>
+                            <path d="M12 2.5v2M12 19.5v2M4.93 4.93l1.42 1.42M17.65 17.65l1.42 1.42M2.5 12h2M19.5 12h2M4.93 19.07l1.42-1.42M17.65 6.35l1.42-1.42"></path>
+                        </svg>
                     </button>
 
                     @auth
@@ -96,18 +119,6 @@
                                 <div class="dropdown-divider"></div>
                                 <ul class="dropdown-list">
                                     <li>
-                                        <a href="{{ route('dashboard') }}" class="dropdown-item {{ request()->routeIs('dashboard*') ? 'active' : '' }}">
-                                            <i class="fa-solid fa-chart-pie"></i>
-                                            <span>Dasbor Analitik</span>
-                                        </a>
-                                    </li>
-                                    <li>
-                                        <a href="{{ route('shorten.index') }}" class="dropdown-item {{ request()->routeIs('shorten.*') ? 'active' : '' }}">
-                                            <i class="fa-solid fa-wand-magic-sparkles"></i>
-                                            <span>Buat Tautan Baru</span>
-                                        </a>
-                                    </li>
-                                    <li>
                                         <a href="{{ route('profile') }}" class="dropdown-item {{ request()->routeIs('profile*') ? 'active' : '' }}">
                                             <i class="fa-solid fa-user-gear"></i>
                                             <span>Kelola Profil & Sandi</span>
@@ -126,7 +137,7 @@
                         </div>
                     @else
                         <a href="{{ route('login') }}" class="btn-nav-login">Masuk</a>
-                        <a href="{{ route('register') }}" class="btn-nav-register">Daftar Gratis</a>
+                        <a href="{{ route('register') }}" class="btn-nav-register">Buat Akun</a>
                     @endauth
                 </div>
             </nav>

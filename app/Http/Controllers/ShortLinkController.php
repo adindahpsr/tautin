@@ -10,6 +10,7 @@ use Endroid\QrCode\Encoding\Encoding;
 use Endroid\QrCode\ErrorCorrectionLevel\ErrorCorrectionLevelHigh;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
@@ -18,6 +19,22 @@ use Illuminate\Support\Str;
 
 class ShortLinkController extends Controller
 {
+    private const RESERVED_CODES = [
+        'admin',
+        'cek-email',
+        'dashboard',
+        'forgot-password',
+        'login',
+        'one-time-link',
+        'privacy',
+        'profile',
+        'register',
+        'reset-password',
+        'self-destruct',
+        'short-link',
+        'short-links',
+    ];
+
     /**
      * Tampilkan halaman generator tautan pintar (Unified Smart Link)
      */
@@ -31,18 +48,23 @@ class ShortLinkController extends Controller
      */
     public function store(Request $request)
     {
-        if (!Auth::check()) {
+        if (! Auth::check()) {
             return response()->json([
                 'error' => 'Silakan masuk dengan akun Anda terlebih dahulu untuk membuat tautan.',
             ], 401);
         }
 
-        $request->validate([
+        $validated = $request->validate([
             'input' => [
                 'required',
                 'url',
                 'regex:/^https?:\/\//i',
                 'max:2048',
+                function (string $attribute, mixed $value, \Closure $fail) {
+                    if (! $this->isPublicHttpUrl((string) $value)) {
+                        $fail('URL tujuan tidak boleh mengarah ke localhost atau jaringan privat.');
+                    }
+                },
             ],
             'custom_code' => [
                 'nullable',
@@ -50,9 +72,35 @@ class ShortLinkController extends Controller
                 'unique:short_links,code',
                 'min:3',
                 'max:50',
+                function (string $attribute, mixed $value, \Closure $fail) {
+                    if (in_array(Str::lower((string) $value), self::RESERVED_CODES, true)) {
+                        $fail('Nama ini dipakai oleh halaman taut.in. Silakan pilih nama lain.');
+                    }
+                },
             ],
             'duration' => 'required|in:permanent,one_time,1h,6h,24h,7d,custom',
-            'custom_expired_at' => 'nullable|required_if:duration,custom|date|after:now',
+            'timezone' => ['nullable', 'string', 'timezone'],
+            'custom_expired_at' => [
+                'nullable',
+                'required_if:duration,custom',
+                'date',
+                function (string $attribute, mixed $value, \Closure $fail) use ($request) {
+                    if (blank($value)) {
+                        return;
+                    }
+
+                    try {
+                        $timezone = $request->input('timezone') ?: config('app.user_timezone');
+                        $expiration = Carbon::parse($value, $timezone);
+                    } catch (\Throwable) {
+                        return;
+                    }
+
+                    if ($expiration->lessThanOrEqualTo(now())) {
+                        $fail('Waktu kedaluwarsa harus melewati waktu saat ini.');
+                    }
+                },
+            ],
             'password' => 'nullable|string|min:6|max:64|confirmed',
         ], [
             'input.required' => 'Tautan asli wajib diisi.',
@@ -64,24 +112,25 @@ class ShortLinkController extends Controller
             'custom_code.max' => 'Kustom nama tautan maksimal 50 karakter.',
             'duration.required' => 'Pilih masa aktif tautan.',
             'duration.in' => 'Pilihan masa aktif tidak valid.',
+            'timezone.timezone' => 'Zona waktu perangkat tidak valid. Muat ulang halaman dan coba lagi.',
             'custom_expired_at.required_if' => 'Tentukan tanggal dan jam kedaluwarsa tautan.',
-            'custom_expired_at.after' => 'Waktu kedaluwarsa harus melewati waktu saat ini.',
             'password.min' => 'Proteksi kata sandi minimal 6 karakter demi keamanan.',
             'password.max' => 'Proteksi kata sandi maksimal 64 karakter.',
-            'password.confirmed' => 'Konfirmasi kata sandi tidak cocok. Tautan bisa terkunci selamanya kalau sandi salah ketik.',
+            'password.confirmed' => 'Konfirmasi kata sandi tidak cocok. Kata sandi tautan tidak dapat dipulihkan jika terlupa.',
         ]);
 
+        $userTimezone = $validated['timezone'] ?? config('app.user_timezone');
         $originalLink = $request->input('input');
         $duration = $request->input('duration');
-        $clientIP = $request->ip();
+        $clientIP = substr((string) $this->hashVisitorIp($request->ip()), 0, 45);
 
         // Tentukan kode unik (slug)
         $shortCode = $request->filled('custom_code')
             ? trim($request->input('custom_code'))
-            : Str::random(6);
+            : $this->generateUniqueCode();
 
         // URL tautan pendek publik
-        $shortenedUrl = url('short-link/' . $shortCode);
+        $shortenedUrl = route('shorten.link', ['code' => $shortCode]);
 
         // Pengaturan masa aktif
         $expiredAt = null;
@@ -104,7 +153,10 @@ class ShortLinkController extends Controller
                 $expiredAt = now()->addDays(7);
                 break;
             case 'custom':
-                $expiredAt = Carbon::parse($request->input('custom_expired_at'));
+                $expiredAt = Carbon::parse(
+                    $request->input('custom_expired_at'),
+                    $userTimezone
+                )->utc();
                 break;
             case 'permanent':
             default:
@@ -121,21 +173,21 @@ class ShortLinkController extends Controller
             : null;
 
         // Pembuatan QR Code otomatis (menyertakan parameter ?src=qr untuk analitik)
-        $qrTargetUrl = $shortenedUrl . '?src=qr';
+        $qrTargetUrl = $shortenedUrl.'?src=qr';
         $qrCodeBase64 = null;
 
         try {
             $qrResult = Builder::create()
                 ->data($qrTargetUrl)
                 ->encoding(new Encoding('UTF-8'))
-                ->errorCorrectionLevel(new ErrorCorrectionLevelHigh())
+                ->errorCorrectionLevel(new ErrorCorrectionLevelHigh)
                 ->size(320)
                 ->margin(12)
                 ->build();
 
             $qrCodeBase64 = base64_encode($qrResult->getString());
         } catch (\Throwable $e) {
-            Log::warning('Gagal membuat QR Code: ' . $e->getMessage());
+            Log::warning('Gagal membuat QR Code: '.$e->getMessage());
         }
 
         $shortLink = ShortLink::create([
@@ -144,6 +196,7 @@ class ShortLinkController extends Controller
             'encrypted_link' => $encryptedLink,
             'password' => $hashedPassword,
             'code' => $shortCode,
+            'timezone' => $userTimezone,
             'creator_ip' => $clientIP,
             'hits' => 0,
             'scans' => 0,
@@ -158,9 +211,11 @@ class ShortLinkController extends Controller
             'link' => $shortenedUrl,
             'code' => $shortCode,
             'is_one_time' => $isOneTime,
-            'is_password_protected' => !empty($hashedPassword),
-            'expired_at' => $expiredAt ? $expiredAt->translatedFormat('d M Y, H:i') : 'Permanen',
-            'qr_code' => $qrCodeBase64 ? 'data:image/png;base64,' . $qrCodeBase64 : null,
+            'is_password_protected' => ! empty($hashedPassword),
+            'expired_at' => $expiredAt
+                ? $expiredAt->copy()->timezone($userTimezone)->translatedFormat('d M Y, H:i')
+                : 'Permanen',
+            'qr_code' => $qrCodeBase64 ? 'data:image/png;base64,'.$qrCodeBase64 : null,
         ]);
     }
 
@@ -171,27 +226,13 @@ class ShortLinkController extends Controller
     {
         $shortLink = ShortLink::with('user')->where('code', $code)->first();
 
-        if (!$shortLink) {
+        if (! $shortLink) {
             return response()->view('link-expired', [
                 'message' => 'Tautan tidak ditemukan atau mungkin sudah dihapus oleh pemiliknya.',
                 'code' => $code,
             ], 404);
         }
 
-        // Cek apakah tautan sudah kedaluwarsa atau sudah hangus
-        if ($shortLink->isExpired()) {
-            $this->handleExpiration($shortLink, 'Masa aktif tautan telah berakhir.');
-
-            return response()->view('link-expired', [
-                'shortLink' => $shortLink,
-                'message' => 'Tautan ini telah kedaluwarsa dan tidak dapat diakses kembali.',
-                'code' => $code,
-            ], 410);
-        }
-
-        // Cek apakah tautan diproteksi oleh kata sandi.
-        // Sesi unlock punya masa berlaku singkat (lihat verifyPassword),
-        // jadi hanya berlaku sekali untuk akses berikutnya.
         $unlockKey = 'unlocked_link_'.$shortLink->id;
 
         if ($shortLink->isPasswordProtected() && ! session()->get($unlockKey)) {
@@ -201,31 +242,69 @@ class ShortLinkController extends Controller
             ]);
         }
 
-        // Buka hanya untuk sekali pakai, lalu langsung buang buktinya.
-        if ($shortLink->isPasswordProtected()) {
-            $request->session()->forget($unlockKey);
-        }
+        $destinationUrl = null;
+        $shouldSendExpirationMail = false;
 
-        // Deteksi apakah pengunjung membuka via QR scan atau klik langsung
-        $isQrScan = $request->query('src') === 'qr';
-        if ($isQrScan) {
-            $shortLink->increment('scans');
-        } else {
-            $shortLink->increment('hits');
-        }
+        DB::transaction(function () use ($shortLink, $request, $unlockKey, &$destinationUrl, &$shouldSendExpirationMail) {
+            $lockedLink = ShortLink::with('user')->whereKey($shortLink->id)->lockForUpdate()->first();
 
-        // Jika tipe Sekali Pakai (One-Time), langsung tandai hangus setelah dibuka
-        if ($shortLink->is_one_time) {
-            $this->handleExpiration($shortLink, 'Tautan sekali pakai (One-Time) telah dibuka oleh pengunjung.');
-        }
+            if (! $lockedLink || $lockedLink->isExpired()) {
+                if ($lockedLink) {
+                    $shouldSendExpirationMail = ! $lockedLink->is_expired;
+                    $lockedLink->update(['is_expired' => true]);
+                }
 
-        // Ambil URL tujuan dari data terenkripsi
-        $destinationUrl = $shortLink->getDestinationUrl();
-        if (!$destinationUrl) {
+                return;
+            }
+
+            if ($lockedLink->isPasswordProtected()) {
+                $request->session()->forget($unlockKey);
+            }
+
+            $isQrScan = $request->query('src') === 'qr';
+            if ($isQrScan) {
+                $lockedLink->increment('scans');
+            } else {
+                $lockedLink->increment('hits');
+            }
+
+            $lockedLink->visits()->create([
+                'visit_type' => $isQrScan ? 'scan' : 'hit',
+                'ip_address' => null,
+                'ip_hash' => $this->hashVisitorIp($request->ip()),
+                'user_agent' => Str::limit((string) $request->userAgent(), 500),
+                'referer' => Str::limit((string) $request->headers->get('referer'), 2048),
+            ]);
+
+            if ($lockedLink->is_one_time) {
+                $lockedLink->update(['is_expired' => true]);
+                $shouldSendExpirationMail = true;
+            }
+
+            $destinationUrl = $lockedLink->getDestinationUrl();
+        });
+
+        if (! $destinationUrl) {
+            $stillExists = ShortLink::whereKey($shortLink->id)->exists();
+
+            if ($stillExists) {
+                $this->handleExpiration($shortLink, 'Masa aktif tautan telah berakhir.');
+
+                return response()->view('link-expired', [
+                    'shortLink' => $shortLink,
+                    'message' => 'Tautan ini telah kedaluwarsa dan tidak dapat diakses kembali.',
+                    'code' => $code,
+                ], 410);
+            }
+
             return response()->view('link-expired', [
                 'message' => 'Terjadi kesalahan saat memproses data tautan.',
                 'code' => $code,
             ], 500);
+        }
+
+        if ($shouldSendExpirationMail) {
+            $this->handleExpiration($shortLink->fresh(), 'Tautan sekali pakai (One-Time) telah dibuka oleh pengunjung.');
         }
 
         return redirect()->away($destinationUrl);
@@ -295,18 +374,72 @@ class ShortLinkController extends Controller
      */
     protected function handleExpiration(ShortLink $shortLink, string $reason)
     {
-        if (!$shortLink->is_expired) {
+        if (! $shortLink->is_expired) {
             $shortLink->update(['is_expired' => true]);
         }
 
         // Kirim email notifikasi ke pemilik tautan jika belum pernah dikirim
-        if ($shortLink->user && !$shortLink->expired_email_sent_at) {
+        if ($shortLink->user && ! $shortLink->expired_email_sent_at) {
             try {
                 Mail::to($shortLink->user->email)->send(new LinkExpiredMail($shortLink, $reason));
                 $shortLink->update(['expired_email_sent_at' => now()]);
             } catch (\Throwable $e) {
-                Log::error('Gagal mengirim email notifikasi kedaluwarsa: ' . $e->getMessage());
+                Log::error('Gagal mengirim email notifikasi kedaluwarsa: '.$e->getMessage());
             }
         }
+    }
+
+    protected function generateUniqueCode(int $attempts = 20): string
+    {
+        for ($attempt = 0; $attempt < $attempts; $attempt++) {
+            $code = Str::lower(Str::random(8));
+
+            if (! in_array($code, self::RESERVED_CODES, true) && ! ShortLink::where('code', $code)->exists()) {
+                return $code;
+            }
+        }
+
+        throw new \RuntimeException('Tidak dapat membuat kode tautan unik. Silakan coba lagi.');
+    }
+
+    protected function hashVisitorIp(?string $ip): ?string
+    {
+        if (! $ip) {
+            return null;
+        }
+
+        return hash_hmac('sha256', $ip, (string) config('app.key'));
+    }
+
+    protected function isPublicHttpUrl(string $url): bool
+    {
+        $parts = parse_url(trim($url));
+        $host = trim(strtolower((string) ($parts['host'] ?? '')), '[]');
+
+        if (! in_array(strtolower((string) ($parts['scheme'] ?? '')), ['http', 'https'], true) || blank($host)) {
+            return false;
+        }
+
+        if (in_array($host, ['localhost', 'localhost.localdomain'], true) || Str::endsWith($host, '.localhost')) {
+            return false;
+        }
+
+        if (Str::endsWith($host, ['.local', '.internal'])) {
+            return false;
+        }
+
+        if (filter_var($host, FILTER_VALIDATE_IP)) {
+            if (! filter_var(
+                $host,
+                FILTER_VALIDATE_IP,
+                FILTER_FLAG_IPV4 | FILTER_FLAG_IPV6 | FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE
+            )) {
+                return false;
+            }
+        } elseif (str_contains($host, ':') || preg_match('/^[0-9.]+$/', $host) || ! str_contains($host, '.')) {
+            return false;
+        }
+
+        return true;
     }
 }

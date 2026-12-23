@@ -7,11 +7,11 @@
             <div class="auth-icon-badge">
                 <i class="fa-solid fa-envelope-circle-check"></i>
             </div>
-            <h2>Cek Email Kamu</h2>
+            <h2>Verifikasi Alamat Email</h2>
             @if($user)
-                <p>Kami sudah mengirim tautan verifikasi ke <strong>{{ $user->email }}</strong>. Buka tautan itu untuk mengaktifkan pembuatan tautan pintar.</p>
+                <p>Untuk membuat tautan, verifikasi alamat <strong>{{ $user->email }}</strong> melalui tautan yang dikirim ke email tersebut. Jika belum menerima pesan, periksa folder spam atau kirim ulang.</p>
             @else
-                <p>Kalau email ini terdaftar di taut.in, email verifikasi sudah dikirim ke alamat tersebut. Silakan cek inbox dan folder spam.</p>
+                <p>Jika pendaftaran dapat diproses, instruksi selanjutnya akan dikirim ke alamat email yang diberikan. Silakan masuk untuk melihat status akun atau meminta pengiriman ulang.</p>
             @endif
         </div>
 
@@ -33,7 +33,7 @@
             <div class="form-group">
                 <div class="field-hint" style="text-align:center;">
                     <i class="fa-solid fa-clock"></i>
-                    Tautan verifikasi berlaku 60 menit. Kalau sudah kadaluwarsa, minta yang baru.
+                    Tautan verifikasi berlaku selama 60 menit. Jika kedaluwarsa, minta tautan baru.
                 </div>
             </div>
 
@@ -49,7 +49,7 @@
 
             <div class="auth-footer">
                 @if($user)
-                    <p>Sudah verifikasi tapi masih di sini? <a href="{{ route('dashboard') }}">Kembali ke Dasbor</a></p>
+                    <p>Sudah memverifikasi email? <a href="{{ route('dashboard') }}">Kembali ke dasbor</a></p>
                     <form action="{{ route('logout') }}" method="POST" style="margin-top:10px;">
                         @csrf
                         <button type="submit" class="btn-toggle-password" style="width:100%;justify-content:center;">

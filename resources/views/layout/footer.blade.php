@@ -22,18 +22,12 @@
                         </div>
                     </a>
                     <p class="footer-tagline">
-                        Infrastruktur pemendek tautan modern dengan proteksi enkripsi tingkat tinggi, kontrol masa aktif presisi, dan analitik real-time yang terisolasi.
+                        Aplikasi untuk membuat dan mengelola tautan pendek, masa berlaku, proteksi kata sandi, serta statistik interaksi.
                     </p>
 
-                    <!-- System Status Badge -->
-                    <div class="system-status-indicator">
-                        <span class="status-pulse-dot"></span>
-                        <span class="status-text">Semua Layanan Beroperasi Normal</span>
-                    </div>
-
                     <div class="footer-security-tags">
-                        <span class="footer-sec-tag"><i class="fa-solid fa-shield-halved"></i> Enkripsi AES-256</span>
-                        <span class="footer-sec-tag"><i class="fa-solid fa-user-shield"></i> Tanpa Iklan & Pelacak</span>
+                        <span class="footer-sec-tag"><i class="fa-solid fa-shield-halved"></i> URL tujuan terenkripsi</span>
+                        <span class="footer-sec-tag"><i class="fa-solid fa-user-shield"></i> Proteksi kata sandi</span>
                     </div>
                 </div>
 
@@ -57,11 +51,11 @@
                 <div class="footer-col">
                     <h4 class="footer-col-title">Fitur & Solusi</h4>
                     <ul class="footer-col-links">
-                        <li><a href="#fitur"><i class="fa-solid fa-chevron-right footer-icon-link"></i> Proteksi Sandi / PIN</a></li>
-                        <li><a href="#fitur"><i class="fa-solid fa-chevron-right footer-icon-link"></i> Mode Sekali Pakai (One-Time)</a></li>
-                        <li><a href="#fitur"><i class="fa-solid fa-chevron-right footer-icon-link"></i> Batas Waktu & Kustom Jam</a></li>
-                        <li><a href="#fitur"><i class="fa-solid fa-chevron-right footer-icon-link"></i> Pembuat QR Code Instan</a></li>
-                        <li><a href="#fitur"><i class="fa-solid fa-chevron-right footer-icon-link"></i> Notifikasi Email Otomatis</a></li>
+                        <li><a href="{{ route('home') }}#fitur"><i class="fa-solid fa-chevron-right footer-icon-link"></i> Proteksi Sandi / PIN</a></li>
+                        <li><a href="{{ route('home') }}#fitur"><i class="fa-solid fa-chevron-right footer-icon-link"></i> Mode Sekali Pakai (One-Time)</a></li>
+                        <li><a href="{{ route('home') }}#fitur"><i class="fa-solid fa-chevron-right footer-icon-link"></i> Batas Waktu & Kustom Jam</a></li>
+                        <li><a href="{{ route('home') }}#fitur"><i class="fa-solid fa-chevron-right footer-icon-link"></i> Pembuat QR Code</a></li>
+                        <li><a href="{{ route('home') }}#fitur"><i class="fa-solid fa-chevron-right footer-icon-link"></i> Notifikasi email dengan SMTP</a></li>
                     </ul>
                 </div>
 
@@ -69,20 +63,10 @@
                 <div class="footer-col">
                     <h4 class="footer-col-title">Keamanan & Bantuan</h4>
                     <ul class="footer-col-links">
-                        <li><a href="#faq"><i class="fa-solid fa-chevron-right footer-icon-link"></i> Pertanyaan Umum (FAQ)</a></li>
-                        <li><a href="#"><i class="fa-solid fa-chevron-right footer-icon-link"></i> Kebijakan Privasi</a></li>
-                        <li><a href="#"><i class="fa-solid fa-chevron-right footer-icon-link"></i> Ketentuan Layanan</a></li>
-                        <li><a href="#"><i class="fa-solid fa-chevron-right footer-icon-link"></i> Keamanan Enkripsi</a></li>
+                        <li><a href="{{ route('privacy') }}"><i class="fa-solid fa-chevron-right footer-icon-link"></i> Privasi & Data</a></li>
+                        <li><a href="{{ route('home') }}#faq"><i class="fa-solid fa-chevron-right footer-icon-link"></i> Pertanyaan Umum (FAQ)</a></li>
+                        <li><a href="{{ route('home') }}#solusi-lengkap"><i class="fa-solid fa-chevron-right footer-icon-link"></i> Fitur aplikasi</a></li>
                     </ul>
-
-                    <div class="footer-social-wrap">
-                        <span class="social-label">Ikuti Kami:</span>
-                        <div class="social-icons-row">
-                            <a href="https://github.com" target="_blank" class="social-btn" aria-label="GitHub"><i class="fa-brands fa-github"></i></a>
-                            <a href="https://twitter.com" target="_blank" class="social-btn" aria-label="Twitter"><i class="fa-brands fa-x-twitter"></i></a>
-                            <a href="https://discord.com" target="_blank" class="social-btn" aria-label="Discord"><i class="fa-brands fa-discord"></i></a>
-                        </div>
-                    </div>
                 </div>
             </div>
 
@@ -90,12 +74,10 @@
             <div class="footer-bottom">
                 <div class="footer-copy-left">
                     <span>&copy; {{ date('Y') }} <strong>taut.in</strong>. Seluruh hak cipta dilindungi.</span>
-                    <span class="footer-dot-divider">&bull;</span>
-                    <span class="footer-uptime"><i class="fa-solid fa-bolt"></i> 99.9% Uptime Garansi</span>
                 </div>
                 <div class="footer-copy-right">
                     <span class="footer-made-badge">
-                        <i class="fa-solid fa-shield-cat"></i> Privasi Tanpa Kompromi &bull; Indonesia
+                        <i class="fa-solid fa-link"></i> taut.in &bull; Indonesia
                     </span>
                 </div>
             </div>

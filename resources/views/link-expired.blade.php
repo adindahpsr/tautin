@@ -95,7 +95,7 @@
         </a>
 
         <div class="footer-note">
-            &copy; {{ date('Y') }} <strong>taut.in</strong> &bull; Privasi & Keamanan Tanpa Kompromi
+            &copy; {{ date('Y') }} <strong>taut.in</strong>
         </div>
     </div>
 </body>

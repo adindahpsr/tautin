@@ -15,6 +15,7 @@ class ShortLink extends Model
         'encrypted_link',
         'password',
         'code',
+        'timezone',
         'creator_ip',
         'hits',
         'scans',
@@ -37,12 +38,17 @@ class ShortLink extends Model
         return $this->belongsTo(User::class);
     }
 
+    public function visits()
+    {
+        return $this->hasMany(ShortLinkVisit::class);
+    }
+
     /**
      * Cek apakah tautan diproteksi oleh kata sandi
      */
     public function isPasswordProtected(): bool
     {
-        return !empty($this->password);
+        return ! empty($this->password);
     }
 
     /**
@@ -87,7 +93,7 @@ class ShortLink extends Model
 
         static::creating(function ($model) {
             if (ShortLink::where('code', $model->code)->exists()) {
-                throw new \Exception("Kode sudah dipakai, coba yang lain!");
+                throw new \Exception('Kode sudah dipakai, coba yang lain!');
             }
         });
     }

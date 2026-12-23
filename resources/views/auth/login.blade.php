@@ -50,6 +50,7 @@
                     <span class="checkmark"></span>
                     <span>Ingat saya di perangkat ini</span>
                 </label>
+                <a class="forgot-password-link" href="{{ route('password.request') }}">Lupa kata sandi?</a>
             </div>
 
             <button type="submit" class="btn-primary-auth">

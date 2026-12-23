@@ -9,19 +9,35 @@
                 <i class="fa-regular fa-calendar"></i> {{ date('l, d F Y') }}
             </div>
             <h1>Dasbor Analitik & Manajemen Tautan</h1>
-            <p>Pantau performa interaksi pengunjung, rasio klik vs scan QR, serta kelola seluruh tautan aktif Anda secara terpadu.</p>
-        </div>
-        <div class="header-actions">
-            <a href="{{ route('dashboard.export') }}" class="btn-action-export" title="Unduh rekap dalam format file spreadsheet">
-                <i class="fa-solid fa-file-csv"></i>
-                <span>Ekspor CSV</span>
-            </a>
-            <a href="{{ route('shorten.index') }}" class="btn-create-new">
-                <i class="fa-solid fa-wand-magic-sparkles"></i>
-                <span>Buat Tautan Baru</span>
-            </a>
+            <div class="header-actions">
+                <a href="{{ route('dashboard.export') }}" class="btn-action-export" title="Unduh rekap dalam format file spreadsheet">
+                    <i class="fa-solid fa-file-csv"></i>
+                    <span>Ekspor CSV</span>
+                </a>
+                @if(auth()->user()->hasVerifiedEmail())
+                    <a href="{{ route('shorten.index') }}" class="btn-create-new">
+                        <i class="fa-solid fa-wand-magic-sparkles"></i>
+                        <span>Buat Tautan Baru</span>
+                    </a>
+                @else
+                    <a href="{{ route('verification.notice') }}" class="btn-create-new">
+                        <i class="fa-solid fa-envelope-circle-check"></i>
+                        <span>Verifikasi Email</span>
+                    </a>
+                @endif
+            </div>
         </div>
     </div>
+
+    @unless (auth()->user()->hasVerifiedEmail())
+        <div class="alert alert-info" role="status">
+            <i class="fa-solid fa-envelope-circle-check"></i>
+            <div>
+                Verifikasi alamat email untuk membuka fitur pembuatan tautan.
+                <a href="{{ route('verification.notice') }}">Verifikasi sekarang</a>
+            </div>
+        </div>
+    @endunless
 
     <!-- Analytics Stat Cards Grid (4 Compact Neutral Cards) -->
     <div class="stats-overview-grid" data-aos="fade-up" data-aos-delay="100">
@@ -77,7 +93,7 @@
             </div>
             <div class="metric-data">
                 <span class="metric-value">{{ number_format($totalInteractions) }}</span>
-                <span class="metric-trend trend-teal"><i class="fa-solid fa-bolt"></i> Real-time</span>
+                <span class="metric-trend trend-teal"><i class="fa-solid fa-rotate"></i> Data saat ini</span>
             </div>
         </div>
     </div>
@@ -101,6 +117,41 @@
         </div>
     </div>
     @endif
+
+    <div class="dashboard-content-card" data-aos="fade-up" data-aos-delay="175">
+        <div class="table-toolbar">
+            <div>
+                <h2 style="margin: 0;">Tren 30 Hari</h2>
+                <p style="margin: 6px 0 0;">{{ number_format($uniqueVisitorCount) }} alamat IP unik dalam 30 hari terakhir.</p>
+            </div>
+        </div>
+
+        @php
+            $dailyMax = max(1, max($dailyVisitData ?: [0]));
+        @endphp
+        <div class="traffic-chart-scroll" role="region" aria-label="Grafik kunjungan 30 hari terakhir" tabindex="0">
+            <div class="traffic-chart-bars">
+                @foreach($dailyVisitData as $date => $count)
+                    <div
+                        class="traffic-chart-bar"
+                        title="{{ $date }}: {{ $count }} kunjungan"
+                        style="height:{{ max(4, round(($count / $dailyMax) * 100)) }}%;"
+                    ></div>
+                @endforeach
+            </div>
+        </div>
+
+        @if($topReferrers->isNotEmpty())
+            <div style="padding:0 20px 18px;">
+                <strong>Sumber rujukan teratas</strong>
+                <div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:8px;">
+                    @foreach($topReferrers as $host => $count)
+                        <span class="badge-metric">{{ $host }}: {{ $count }}</span>
+                    @endforeach
+                </div>
+            </div>
+        @endif
+    </div>
 
     <!-- Links Management Section -->
     <div class="dashboard-content-card" data-aos="fade-up" data-aos-delay="200">
@@ -138,11 +189,12 @@
                     @endif
                 </div>
             </form>
+
         </div>
 
         @if($shortLinks->count() > 0)
             <div class="table-responsive">
-                <table class="modern-table">
+                <table class="modern-table owner-links-table">
                     <thead>
                         <tr>
                             <th>Tautan Pendek & Alias</th>
@@ -157,14 +209,14 @@
                         @foreach($shortLinks as $link)
                             @php
                                 $isExpired = $link->isExpired();
-                                $fullUrl = url('short-link/' . $link->code);
+                                $fullUrl = route('shorten.link', ['code' => $link->code]);
                             @endphp
                             <tr class="{{ $isExpired ? 'row-expired' : '' }}">
                                 <!-- Tautan Pendek -->
                                 <td>
                                     <div class="short-link-cell">
                                         <a href="{{ $fullUrl }}" target="_blank" class="link-title" title="Buka tautan ini di tab baru">
-                                            taut.in/{{ $link->code }}
+                                            {{ request()->getHttpHost() }}/{{ $link->code }}
                                             <i class="fa-solid fa-arrow-up-right-from-square icon-ext"></i>
                                         </a>
                                         <button type="button" class="btn-copy-sm" onclick="copyToClipboard('{{ $fullUrl }}')" title="Salin Tautan">
@@ -212,7 +264,7 @@
                                             <i class="fa-solid fa-fire"></i> Sekali Pakai
                                         </span>
                                     @elseif($link->expired_at)
-                                        <span class="status-badge badge-active" title="Berakhir: {{ $link->expired_at->format('d M Y, H:i') }}">
+                                        <span class="status-badge badge-active" title="Berakhir: {{ $link->expired_at->copy()->timezone($link->timezone ?: config('app.user_timezone'))->translatedFormat('d M Y, H:i') }}">
                                             <span class="pulse-dot-green"></span>
                                             <span>Sisa {{ $link->expired_at->diffForHumans(null, true) }}</span>
                                         </span>

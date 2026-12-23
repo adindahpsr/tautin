@@ -44,7 +44,9 @@ class VerificationController extends Controller
         $user = User::find($id);
 
         // hash_equals mencegah timing attack saat membandingkan hash email.
-        if (! $user || ! hash_equals((string) $hash, sha1($user->getEmailForVerification()))) {
+        if (! $user
+            || ! Auth::user()->is($user)
+            || ! hash_equals((string) $hash, sha1($user->getEmailForVerification()))) {
             throw ValidationException::withMessages([
                 'email' => 'Link verifikasi tidak valid atau sudah kadaluwarsa. Silakan minta email verifikasi yang baru.',
             ]);
@@ -76,6 +78,6 @@ class VerificationController extends Controller
 
         $user->sendEmailVerificationNotification();
 
-        return back()->with('success', 'Email verifikasi baru sudah dikirim. Cek inbox, dan jangan lupa folder spam.');
+        return back()->with('success', 'Permintaan pengiriman email verifikasi telah diproses. Periksa inbox dan folder spam.');
     }
 }

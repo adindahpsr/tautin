@@ -44,7 +44,7 @@ class AuthController extends Controller
             'password' => 'required|string',
         ]);
 
-        $throttleKey = Str::transliterate(Str::lower($request->input('email')) . '|' . $request->ip());
+        $throttleKey = Str::transliterate(Str::lower($request->input('email')).'|'.$request->ip());
 
         if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
             $seconds = RateLimiter::availableIn($throttleKey);
@@ -57,7 +57,7 @@ class AuthController extends Controller
             RateLimiter::clear($throttleKey);
             $request->session()->regenerate();
 
-            return redirect()->intended(route('dashboard'))->with('success', 'Selamat datang kembali di taut.in!');
+            return redirect()->route('dashboard')->with('success', 'Selamat datang kembali di taut.in!');
         }
 
         RateLimiter::hit($throttleKey, 60);
@@ -96,7 +96,7 @@ class AuthController extends Controller
         // tidak bisa ditebak dari teks respons.
         $genericResponse = fn () => redirect()
             ->route('verification.notice')
-            ->with('status', 'Kalau email ini terdaftar di taut.in, kami sudah mengirim email verifikasi ke sana. Silakan cek inbox dan folder spam kamu.');
+            ->with('status', 'Jika pendaftaran dapat diproses, instruksi selanjutnya akan dikirim ke alamat email yang diberikan.');
 
         // Honeypot: disembunyikan dari manusia via CSS, bot tetap mengisinya.
         if (filled($request->input('website'))) {
@@ -126,26 +126,25 @@ class AuthController extends Controller
         }
 
         $email = Str::lower(trim((string) $request->input('email')));
-        $existing = User::where('email', $email)->first();
+        $existing = User::whereRaw('LOWER(email) = ?', [$email])->first();
 
-        // Email sudah terdaftar
         if ($existing) {
-            throw ValidationException::withMessages([
-                'email' => 'Email ini sudah terdaftar. Silakan masuk menggunakan akunmu.',
-            ]);
+            $existing->notify(new EmailAlreadyInUseNotification);
+
+            return $genericResponse();
         }
 
         $user = User::create([
             'name' => $request->input('name'),
             'email' => $email,
             'password' => Hash::make($request->input('password')),
-            'email_verified_at' => now(),
         ]);
 
         Auth::login($user);
         $request->session()->regenerate();
+        $user->sendEmailVerificationNotification();
 
-        return redirect()->route('dashboard')->with('success', 'Akun berhasil dibuat! Selamat datang di taut.in.');
+        return $genericResponse();
     }
 
     /**
@@ -160,4 +159,3 @@ class AuthController extends Controller
         return redirect('/')->with('info', 'Kamu telah berhasil keluar.');
     }
 }
-

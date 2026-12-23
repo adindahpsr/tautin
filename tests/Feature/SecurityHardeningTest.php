@@ -6,12 +6,15 @@ use App\Models\ShortLink;
 use App\Models\User;
 use App\Notifications\EmailAlreadyInUseNotification;
 use App\Notifications\VerifyEmailNotification;
+use App\Support\Turnstile;
 use Illuminate\Auth\Events\Verified;
+use Illuminate\Cache\RateLimiter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\URL;
@@ -26,6 +29,56 @@ use Tests\TestCase;
 class SecurityHardeningTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_registration_fails_closed_when_turnstile_rejects_token(): void
+    {
+        config([
+            'services.turnstile.site_key' => 'site-key',
+            'services.turnstile.secret_key' => 'secret-key',
+        ]);
+        Http::fake([
+            'challenges.cloudflare.com/*' => Http::response(['success' => false], 200),
+        ]);
+
+        $this->post('/register', [
+            'name' => 'Test User',
+            'email' => 'turnstile-failed@example.com',
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
+            'cf-turnstile-response' => 'invalid-token',
+        ])->assertSessionHasErrors('email');
+
+        $this->assertDatabaseMissing('users', ['email' => 'turnstile-failed@example.com']);
+    }
+
+    public function test_registration_fails_closed_when_turnstile_service_is_unavailable(): void
+    {
+        config([
+            'services.turnstile.site_key' => 'site-key',
+            'services.turnstile.secret_key' => 'secret-key',
+        ]);
+        Http::fake(function () {
+            throw new \RuntimeException('Turnstile unavailable');
+        });
+
+        $this->post('/register', [
+            'name' => 'Test User',
+            'email' => 'turnstile-outage@example.com',
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
+            'cf-turnstile-response' => 'some-token',
+        ])->assertSessionHasErrors('email');
+
+        $this->assertDatabaseMissing('users', ['email' => 'turnstile-outage@example.com']);
+    }
+
+    public function test_security_headers_are_added_to_http_responses(): void
+    {
+        $this->get('/')
+            ->assertHeader('X-Content-Type-Options', 'nosniff')
+            ->assertHeader('X-Frame-Options', 'DENY')
+            ->assertHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    }
 
     // ==========================================================
     // 1. RATE LIMIT PASSWORD TAUTAN
@@ -48,7 +101,7 @@ class SecurityHardeningTest extends TestCase
 
         // 5x salah -> semuanya ditolak, belum dikunci.
         for ($i = 1; $i <= 5; $i++) {
-            $this->post('/short-link/rate-limited-link/verify', ['password' => 'salah' . $i])
+            $this->post('/short-link/rate-limited-link/verify', ['password' => 'salah'.$i])
                 ->assertSessionHasErrors('password');
         }
 
@@ -89,12 +142,12 @@ class SecurityHardeningTest extends TestCase
         }
 
         // Bersihkan limiter seperti bila 5 menit sudah lewat.
-        $this->app->make(\Illuminate\Cache\RateLimiter::class)->clear(
+        $this->app->make(RateLimiter::class)->clear(
             'linkpw:'.ShortLink::where('code', 'unlock-link')->first()->id.':127.0.0.1'
         );
 
         $this->post('/short-link/unlock-link/verify', ['password' => 'rahasia123'])
-            ->assertRedirect('/short-link/unlock-link');
+            ->assertRedirect('/unlock-link');
 
         $this->get('/short-link/unlock-link')->assertRedirect('https://vault.example');
     }
@@ -119,7 +172,7 @@ class SecurityHardeningTest extends TestCase
 
         // Percobaan ke-5 memakai password benar -> sukses & counter direset.
         $this->post('/short-link/retry-fair-link/verify', ['password' => 'rahasia123'])
-            ->assertRedirect('/short-link/retry-fair-link');
+            ->assertRedirect('/retry-fair-link');
 
         // peaking: setelah reset, 4x salah lagi masih boleh (terus dipotong sebelum 5).
         for ($i = 1; $i <= 4; $i++) {
@@ -276,6 +329,20 @@ class SecurityHardeningTest extends TestCase
         Event::assertDispatched(Verified::class);
     }
 
+    public function test_signed_verification_url_cannot_verify_another_account(): void
+    {
+        $owner = User::factory()->unverified()->create();
+        $otherUser = User::factory()->unverified()->create();
+
+        $url = URL::temporarySignedRoute('verification.verify', now()->addHour(), [
+            'id' => $owner->id,
+            'hash' => sha1($owner->email),
+        ]);
+
+        $this->actingAs($otherUser)->get($url)->assertSessionHasErrors('email');
+        $this->assertNull($owner->fresh()->email_verified_at);
+    }
+
     /**
      * Hash verifikasi yang salah harus ditolak.
      */
@@ -380,7 +447,7 @@ class SecurityHardeningTest extends TestCase
 
         for ($i = 0; $i < 8; $i++) {
             $statuses[] = $this->post('/register', [
-                'name' => 'User ' . $i,
+                'name' => 'User '.$i,
                 'email' => "user{$i}@example.com",
                 'password' => 'password123',
                 'password_confirmation' => 'password123',
@@ -437,7 +504,7 @@ class SecurityHardeningTest extends TestCase
      */
     public function test_verification_notice_page_is_public(): void
     {
-        $this->get('/cek-email')->assertOk()->assertSee('Cek Email Kamu');
+        $this->get('/cek-email')->assertOk()->assertSee('Verifikasi Alamat Email');
     }
 
     /**
@@ -539,8 +606,8 @@ class SecurityHardeningTest extends TestCase
     {
         config(['services.turnstile.site_key' => null, 'services.turnstile.secret_key' => null]);
 
-        $this->assertFalse(\App\Support\Turnstile::isEnabled());
-        $this->assertTrue(\App\Support\Turnstile::passes(null));
+        $this->assertFalse(Turnstile::isEnabled());
+        $this->assertTrue(Turnstile::passes(null));
     }
 
     /**
@@ -553,8 +620,8 @@ class SecurityHardeningTest extends TestCase
             'services.turnstile.secret_key' => 'secret-palsu',
         ]);
 
-        $this->assertTrue(\App\Support\Turnstile::isEnabled());
-        $this->assertFalse(\App\Support\Turnstile::passes(null, '127.0.0.1'));
+        $this->assertTrue(Turnstile::isEnabled());
+        $this->assertFalse(Turnstile::passes(null, '127.0.0.1'));
     }
 
     /**

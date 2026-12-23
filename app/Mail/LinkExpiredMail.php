@@ -3,17 +3,15 @@
 namespace App\Mail;
 
 use App\Models\ShortLink;
-use Illuminate\Bus\Queueable;
 use Illuminate\Mail\Mailable;
+use Illuminate\Mail\Mailables\Attachment;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
-use Illuminate\Queue\SerializesModels;
 
 class LinkExpiredMail extends Mailable
 {
-    use Queueable, SerializesModels;
-
     public ShortLink $shortLink;
+
     public string $reason;
 
     /**
@@ -31,7 +29,7 @@ class LinkExpiredMail extends Mailable
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: 'Pemberitahuan: Tautan taut.in (' . $this->shortLink->code . ') Telah Hangus',
+            subject: 'Pemberitahuan: Tautan taut.in ('.$this->shortLink->code.') Telah Hangus',
         );
     }
 
@@ -41,7 +39,8 @@ class LinkExpiredMail extends Mailable
     public function content(): Content
     {
         return new Content(
-            view: 'emails.link-expired',
+            html: 'emails.link-expired',
+            text: 'emails.text.link-expired',
             with: [
                 'shortLink' => $this->shortLink,
                 'reason' => $this->reason,
@@ -52,7 +51,7 @@ class LinkExpiredMail extends Mailable
     /**
      * Get the attachments for the message.
      *
-     * @return array<int, \Illuminate\Mail\Mailables\Attachment>
+     * @return array<int, Attachment>
      */
     public function attachments(): array
     {
